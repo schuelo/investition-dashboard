@@ -130,3 +130,12 @@ html[data-direct-ui=ready] button:focus-visible,html[data-direct-ui=ready] summa
 html[data-direct-ui=ready] .direct-holding .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 html[data-direct-ui=ready] .direct-holding #hpSecurityLabel{font-size:16px;color:#eee;margin:12px 0 22px}
 html[data-direct-ui=ready] .direct-holding .depot-fieldset>details{margin:16px 0}
+/* V41: primary external quote display, secondary dated valuation data. */
+html[data-direct-ui=ready] .news-monitor-card{border-top:1px solid #292929;padding:22px 0;margin:22px 0}
+html[data-direct-ui=ready] .news-monitor-card h3{margin:0 0 8px;font-size:16px}
+html[data-direct-ui=ready] .news-monitor-card p,html[data-direct-ui=ready] .chart-fineprint{font-size:13px;line-height:1.65;color:#aaa}
+html[data-direct-ui=ready] #rvStoredChartDetails{margin-top:22px;border-top:1px solid #292929;padding-top:16px}
+html[data-direct-ui=ready] #rvExternalHost{min-width:0;max-width:100%;overflow:hidden}
+html[data-direct-ui=ready] .manual-market-data summary{cursor:pointer;font-size:14px;color:#bbb}
+html[data-direct-ui=ready] #rvExternalDetails input[type=text],html[data-direct-ui=ready] #rvExternalSymbol{font-size:16px;min-height:46px}
+@media(max-width:600px){html[data-direct-ui=ready] #rvPricePanel .compact-heading{align-items:flex-start;gap:12px}html[data-direct-ui=ready] #rvExternalLoad{max-width:170px;white-space:normal}html[data-direct-ui=ready] .news-monitor-card{padding:18px 0;margin:18px 0}}

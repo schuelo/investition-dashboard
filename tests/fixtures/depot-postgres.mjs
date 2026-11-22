@@ -2,7 +2,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
 import {createInvestmentHandler} from '../../supabase/functions/_shared/investment-endpoint.mjs';
 import {alice,bob} from './investment-api.mjs';import {now} from './independent-market.mjs';
-export async function createDepotDatabase({withV392=true,withV40=true}={}){
+export async function createDepotDatabase({withV392=true,withV40=true,withV41=true,withV42=true}={}){
  const db=new PGlite();
  try{
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);
@@ -11,7 +11,7 @@ export async function createDepotDatabase({withV392=true,withV40=true}={}){
    create table trade_plans(id uuid primary key,user_id uuid not null references auth.users(id),name text not null,symbol text not null,market_symbol text,currency text,instrument_type text,direction text,status text,quantity numeric,monitoring_enabled boolean not null default false,stop_price numeric,target1 numeric,wkn text,isin text,unique(id,user_id));
    create table depot_positions(id uuid primary key,user_id uuid not null references auth.users(id),trade_id uuid,name text,symbol text,currency text,is_open boolean,foreign key(trade_id,user_id) references trade_plans(id,user_id));
    grant all on trade_plans,depot_positions to service_role;`);
-  for(const file of ['setup-v38-investment-review.sql','setup-v39-direct.sql','setup-v39-1-depotfix.sql',...(withV392?['setup-v39-2-depot.sql',...(withV40?['setup-v40-production.sql']:[])]:[])]){
+  for(const file of ['setup-v38-investment-review.sql','setup-v39-direct.sql','setup-v39-1-depotfix.sql',...(withV392?['setup-v39-2-depot.sql',...(withV40?['setup-v40-production.sql',...(withV41?['setup-v41-manual-analysis.sql',...(withV42?['setup-v42-delayed-quotes.sql']:[])]:[])]:[])]:[])]){
    try{await db.exec(readFileSync(new URL('../../'+file,import.meta.url),'utf8'));}catch(e){throw Error(file+': '+e.message);}
   }
   return db;

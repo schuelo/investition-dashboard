@@ -24,3 +24,6 @@ test('The actual published dashboard includes every local entry-point asset and 
   }};inspect(out);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+test('V42 deployment checks all new fields and only adds valuation SQL after the preserved V40/V41 basis',async()=>{
+ const h=harness([[{ready:true}],[],[],[],[{ready:true}],[{ready:true}],[{ready:true}]]),files=[];const r=await productionSetup({mode:'migrate',target:'v42',projectId:project,token,fetchImpl:h.fetchImpl,readFile:f=>{files.push(f);return 'safe SQL';}});assert.equal(r.database_ready,true);assert.deepEqual(files,['setup-v40-production.sql','setup-v41-manual-analysis.sql','setup-v42-delayed-quotes.sql']);assert.match(h.calls.at(-1).query,/delayed_probe/);
+});

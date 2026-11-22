@@ -6,26 +6,47 @@
   <section id="rvSavedSearch"><label>Gespeicherte Werte<input id="rvSavedQuery" type="search" autocomplete="off" placeholder="Name, Ticker, WKN oder ISIN"></label><div id="rvSavedMatches"></div></section>
   <div id="rvOverviewContent" role="tabpanel" aria-labelledby="rvTabOverview">
   <div id="rvMarketSummary" class="market-summary"></div>
-  <section id="rvPricePanel" class="price-panel" hidden aria-label="Historischer Kursverlauf">
-    <div class="compact-heading"><h3>Kursverlauf</h3><button id="rvRefreshPrices" class="btn" type="button">Kursdaten aktualisieren · ohne KI</button></div>
-    <div id="rvPricePlot"></div><div id="rvPricePeriods" class="direct-periods" role="group" aria-label="Zeitraum des Kursverlaufs"></div>
-    <label id="rvPriceCursorLabel" hidden>Datum im Kursverlauf ansehen<input id="rvPriceCursor" type="range" min="0" max="0" value="0"></label>
-    <p id="rvPriceInfo" class="compact-muted"></p><p id="rvPriceStatus" class="compact-status" role="status" aria-live="polite"></p>
-    <details class="chart-notes"><summary>Datenquellen</summary><button id="rvChoosePriceSource" class="btn" type="button">Kursquelle / CSV wählen</button>
-    <details id="rvExternalDetails"><summary>Separaten Börsenchart öffnen · ohne eigenen API-Schlüssel</summary><p class="compact-muted">TradingView zeigt einen eigenen Kurschart. Seine Werte werden nicht in Depotbewertungen oder Analysen übernommen. Verfügbarkeit und Verzögerung hängen vom Handelsplatz ab.</p>
-      <label>TradingView-Kennung mit Handelsplatz<input id="rvExternalSymbol" maxlength="60" autocomplete="off" placeholder="XETR:VOW3 oder NASDAQ:AAPL"></label><label class="ss-check"><input id="rvExternalConfirmed" type="checkbox"> Kennung und Handelsplatz geprüft.</label><button id="rvExternalLoad" class="btn" type="button">Börsenchart laden</button><div id="rvExternalHost" class="external-chart-host"></div>
-    </details></details>
+  <section id="rvPricePanel" class="price-panel" hidden aria-label="Kursanzeige von TradingView">
+    <div class="compact-heading"><h3>Kurs · TradingView</h3><button id="rvExternalLoad" class="btn" type="button">Chart anzeigen / neu laden</button></div>
+    <p id="rvExternalCurrent" class="compact-muted"></p>
+    <div id="rvExternalHost" class="external-chart-host"><p class="compact-muted">Chartkennung einmal bestätigen. Danach öffnet sich die Kursanzeige bei diesem Wert automatisch.</p></div>
+    <details id="rvExternalDetails" class="chart-notes" open><summary>Chartzuordnung</summary>
+      <label>Anzeigebörse<select id="rvExternalVenue"><option value="listing">Gespeicherte Notierung</option><option value="gettex">gettex · separate Kursanzeige in EUR</option></select></label>
+      <label>ISIN des gleichen Wertpapiers · für gettex<input id="rvExternalIsin" maxlength="12" autocomplete="off" placeholder="DE000KSAG888"></label>
+      <label>TradingView-Kennung mit Handelsplatz<input id="rvExternalSymbol" maxlength="60" autocomplete="off" placeholder="XETR:SDF oder NASDAQ:AAPL"></label><label class="ss-check"><input id="rvExternalConfirmed" type="checkbox"> Kennung, gleiche ISIN/Aktiengattung, Handelsplatz und Notierungswährung geprüft.</label>
+      <p class="compact-muted">Für US-Werte die konkrete Börse angeben. Ein Symbolvorschlag ist noch keine bestätigte Zuordnung.</p>
+    </details>
+    <p class="chart-fineprint">Kursstand und Verzögerung stehen im Widget. TradingView dient der Anzeige; Depotbewertung und Analyse verwenden separat gespeicherte Daten.</p>
+    <p id="rvPriceStatus" class="compact-status" role="status" aria-live="polite"></p>
+    <details id="rvStoredChartDetails" class="chart-notes"><summary>Gespeicherte Analysedaten und Bewertungsstand</summary>
+      <div class="compact-heading"><h3>Gespeicherte Tageskurse</h3><button id="rvRefreshPrices" class="btn" type="button">Analysedaten manuell laden · ohne KI</button></div>
+      <div id="rvPricePlot"></div><div id="rvPricePeriods" class="direct-periods" role="group" aria-label="Zeitraum der gespeicherten Analysedaten"></div>
+      <label id="rvPriceCursorLabel" hidden>Datum im gespeicherten Kursverlauf ansehen<input id="rvPriceCursor" type="range" min="0" max="0" value="0"></label>
+      <p id="rvPriceInfo" class="compact-muted"></p><button id="rvChoosePriceSource" class="btn" type="button">Analysequelle / CSV wählen</button>
+    </details>
   </section>
   <section id="rvPositionSummary" class="position-card" hidden aria-label="Deine Position"></section>
+  <section id="rvNewsMonitor" class="news-monitor-card" hidden aria-label="Automatische Nachrichtenprüfung"></section>
   <section id="rvQuoteStatus" class="quote-status-card" hidden></section>
+  <details id="rvDelayedPanel" class="quote-status-card" hidden><summary>Offizielle Depotkurse · verzögert</summary>
+   <p id="dqScheduler" class="compact-muted"></p>
+   <p id="dqCurrent"></p><p>Separate Bewertungsdaten der Deutschen Börse, ohne EODHD-/Alpha-Kontingent. Keine neuen Analysen oder KI. Zuerst testen, dann ausdrücklich aktivieren.</p>
+   <form id="dqForm"><label>Bewertungsplatz<select id="dqProvider"><option value="xetra">Xetra · XETR</option><option value="frankfurt">Frankfurt · XFRA</option></select></label><label>ISIN<input id="dqIsin" maxlength="12" placeholder="DE000KSAG888"></label>
+    <label class="ss-check"><input id="dqConfirmed" type="checkbox"> Gleiche Aktie/ETF, ISIN, EUR und gegebenenfalls abweichenden Bewertungsplatz geprüft.</label>
+    <label class="ss-check"><input id="dqTerms" type="checkbox"> Private, nicht kommerzielle Nutzung nach den <a href="https://mfs.deutsche-boerse.com/DETR-posttrade" target="_blank" rel="noopener noreferrer">Quellenbedingungen</a> geprüft.</label>
+    <button id="dqTest" class="btn" type="button">Quelle testen · noch keine Depotbewertung</button>
+    <label class="ss-check"><input id="dqEnabled" type="checkbox"> Nach erfolgreichem Test automatisch für die Depotbewertung verwenden.</label>
+    <button id="dqSave" class="btn" type="submit">Bewertungsquelle speichern</button><p id="dqStatus" role="status" aria-live="polite"></p>
+   </form><p class="compact-muted">Begrenzte Prüfung der jüngsten Minutendateien. Bei fehlenden Trades oder Abruffehlern bleiben gespeicherte Werte mit ihrem tatsächlichen Kursdatum erhalten. Kein mehrjähriges OHLCV-Archiv.</p>
+  </details>
   <section id="rvQuoteSetupPanel" class="quote-setup" hidden aria-labelledby="qsTitle">
-    <div class="compact-heading"><h3 id="qsTitle">Kursautomatik einrichten</h3><button id="qsCancel" class="btn" type="button">Schließen</button></div>
+    <div class="compact-heading"><h3 id="qsTitle">Manuelle Analysedaten und Newsprüfung</h3><button id="qsCancel" class="btn" type="button">Schließen</button></div>
     <form id="qsForm"><label>Kursquelle<select id="qsSource"><option value="stored">Nur gespeicherte Kurse · keine neuen Anbieterabfragen</option><option value="eodhd">EODHD · vorhandener eigener Schlüssel</option><option value="alphavantage">Alpha Vantage · eigener kostenloser Schlüssel</option><option value="independent">Yahoo · experimentelle öffentliche Quelle</option></select></label>
     <label>Anbieterkennung<input id="qsSymbol" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Quelle wählen und Kennung prüfen"></label>
     <p id="qsHelp" class="compact-muted"></p><label class="ss-check"><input id="qsConfirmed" type="checkbox"> Anbieterkennung, Handelsplatz und Währung geprüft.</label>
-    <label>Prüfintervall<select id="qsInterval"><option value="30">Alle 30 Minuten</option><option value="60" selected>Stündlich</option><option value="120">Alle 2 Stunden</option><option value="360">Alle 6 Stunden</option><option value="1440">Täglich</option></select></label>
-    <label class="ss-check"><input id="qsEnabled" type="checkbox"> Automatische Kurs- und Newsprüfung aktivieren · ohne KI.</label>
-    <p class="compact-muted">Tageskurse statt Echtzeit. Kostenlose Kontingente bleiben begrenzt. Kein automatischer Anbieterwechsel und keine Billing-Aktivierung. CSV kannst du unter Analyse importieren.</p>
+    <label>Intervall der Newsprüfung<select id="qsInterval"><option value="30">Alle 30 Minuten</option><option value="60" selected>Stündlich</option><option value="120">Alle 2 Stunden</option><option value="360">Alle 6 Stunden</option><option value="1440">Täglich</option></select></label>
+    <label class="ss-check"><input id="qsEnabled" type="checkbox"> Automatische Newsprüfung aktivieren · ohne Kursabruf und KI.</label>
+    <p class="compact-muted">Die gewählte Datenquelle wird ausschließlich manuell für Bewertung und Analyse abgerufen. Kostenlose Kontingente bleiben begrenzt. Newsbot und Telegram behalten ihren bisherigen Ablauf.</p>
     <button id="qsSave" class="btn primary" type="submit">Kurseinstellungen speichern</button><p id="qsStatus" class="compact-status" role="status" aria-live="polite"></p></form>
   </section>
   <section id="rvArchivePanel" class="archive-confirmation" hidden aria-labelledby="rvArchiveTitle"><h3 id="rvArchiveTitle">Wert vollständig entfernen</h3><p id="rvArchiveDescription"></p><label class="ss-check"><input id="rvArchiveConfirmed" type="checkbox"> Alle Bestände dieses Werts ausbuchen und aus Depot sowie Beobachtung entfernen.</label><div class="ss-actions"><button id="rvArchiveSubmit" class="btn danger" type="button" disabled>Wert entfernen &amp; archivieren</button><button id="rvArchiveCancel" class="btn" type="button">Abbrechen</button></div><p id="rvArchiveStatus" role="status" aria-live="polite"></p></section>
@@ -78,7 +99,7 @@
   </section>
   <p id="rvStatus" class="compact-status" role="status" aria-live="polite">WKN/ISIN suchen oder eine Depotposition öffnen. Kurse und KI werden nicht beim Öffnen abgerufen.</p>
   <div id="rvAnalysisContent" role="tabpanel" aria-labelledby="rvTabAnalysis">
-  <div id="rvAssetActions" class="direct-asset-actions" hidden><button class="btn primary" id="rvAnalyze" type="button">Analyse aktualisieren</button><button class="btn" id="rvAsk" type="button">Gespräch</button><details id="rvMoreActions" class="asset-more"><summary>Mehr</summary><div><button class="btn" id="rvHolding" type="button">Bestand bearbeiten</button><button class="btn" id="rvPlan" type="button">Analyseplan</button><button class="btn" id="rvDeep" type="button">Deep, Szenarien &amp; Hebel</button><label class="iv-monitor"><input id="rvMonitor" type="checkbox"> Automatisch prüfen · ohne KI</label></div></details></div>
+  <div id="rvAssetActions" class="direct-asset-actions" hidden><button class="btn primary" id="rvAnalyze" type="button">Analyse manuell aktualisieren</button><button class="btn" id="rvAsk" type="button">Gespräch</button><details id="rvMoreActions" class="asset-more"><summary>Mehr</summary><div><button class="btn" id="rvHolding" type="button">Bestand bearbeiten</button><button class="btn" id="rvPlan" type="button">Analyseplan</button><button class="btn" id="rvDeep" type="button">Deep, Szenarien &amp; Hebel</button><label class="iv-monitor"><input id="rvMonitor" type="checkbox"> News automatisch prüfen · ohne Kursabruf und KI</label></div></details></div>
   <section id="rvResult" hidden><div id="rvResultBody"></div><div class="ss-actions"><button class="btn" id="rvExport" type="button">Bericht als JSON</button><button class="btn" id="rvCopyContext" type="button">Kontext für ChatGPT kopieren</button><button class="btn" id="rvLegacy" type="button">Alle Chartdetails</button></div></section>
   <details id="rvInputs" class="compact-original" open><summary>Wertpapier auswählen / Analyse vorbereiten</summary>
     <form id="rvForm">

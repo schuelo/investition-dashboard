@@ -1,8 +1,10 @@
+import {delayedValuation} from './delayed-quotes.mjs';
 import {quoteStatus} from './investment-review.mjs';
 import {depotDay} from './depot-input.mjs';
 const positive=value=>Number.isFinite(Number(value))&&Number(value)>0;
 const supported=p=>/^(Aktie|ETF|Stock|Equity)$/i.test(p.instrument_type)&&String(p.direction).toLowerCase()==='long';
 export function valuationQuote(asset,now=new Date()){
+ const delayed=delayedValuation(asset,now);if(asset?.valuation_override?.source!=='manual'&&delayed&&(!asset.state?.price_date||delayed.price_date>=asset.state.price_date))return delayed;
  const manual=asset?.valuation_override?.source==='manual',source=manual?asset.valuation_override:asset?.state||{};let q=quoteStatus(source.price_date,now);
  // A user's dated valuation may be intraday. It is never substituted for closed OHLCV chart data.
  if(manual&&/^\d{4}-\d{2}-\d{2}$/.test(source.price_date||'')&&Number.isFinite(Date.parse(source.price_date))&&new Date(source.price_date).toISOString().slice(0,10)===source.price_date&&source.price_date<=depotDay(now))q={...q,code:source.price_date>=q.expected?'current':'stale'};

@@ -1,3 +1,4 @@
+import {refreshDelayedAssets,testedDelayedSettings,probeDelayedAsset} from './delayed-endpoint.mjs';
 import {validateReviewInput,runInvestmentReview,ReviewError} from './investment-review.mjs';
 import {acquireReviewMarket,reviewMarketAdapters} from './review-market.mjs';
 import {callReviewChat} from './review-chat.mjs';
@@ -11,6 +12,8 @@ import {normalizeBars} from './signal-engine.mjs';
 import {FREE_DEEP_MODELS} from './deep-service.mjs';
 import {targetedFeed} from './review-feed.mjs';
 import {isEquity,isClosedPlan,mappedPlan,mergedPositions} from './legacy-portfolio.mjs';
+import {validateChartDisplay} from './chart-display.mjs';
+import {newsMonitorSnapshot} from './news-monitor.mjs';
 
 const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||''));
 const symbolValid=s=>/^[A-Z0-9_^+\-]{1,25}\.[A-Z0-9]{1,12}$/.test(s||'');
@@ -33,10 +36,10 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
       const raw=await request.text();if(raw.length>650000)return reply({ok:false,error:'Anfrage zu groß.'},413);
       let body;try{body=JSON.parse(raw);}catch{return reply({ok:false,error:'Ungültiges JSON.'},400);}
       if(!body||typeof body!=='object'||Array.isArray(body))throw new ReviewError('JSON-Objekt erforderlich.',400);
-      const cron=body.action==='monitor'&&sameSecret(request.headers.get('x-cron-secret')||'',getEnv('CRON_SECRET'));
+      const cron=['monitor','monitor_quotes'].includes(body.action)&&sameSecret(request.headers.get('x-cron-secret')||'',getEnv('CRON_SECRET'));
       let userId=null;
       if(!cron){
-        if(body.action==='monitor')return reply({ok:false,error:'Cron-Autorisierung erforderlich.'},401);
+        if(['monitor','monitor_quotes'].includes(body.action))return reply({ok:false,error:'Cron-Autorisierung erforderlich.'},401);
         const authorization=request.headers.get('Authorization')||'';if(!/^Bearer\s+\S+$/i.test(authorization))return reply({ok:false,error:'Dashboard-Anmeldung erforderlich.'},401);
         const client=createClient(getEnv('SUPABASE_URL'),getEnv('SUPABASE_PUBLISHABLE_KEY')||getEnv('SUPABASE_ANON_KEY'),{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
         const auth=await client.auth.getUser();if(auth.error||!auth.data?.user)return reply({ok:false,error:'Sitzung ungültig. Erneut anmelden.'},401);userId=auth.data.user.id;
@@ -46,8 +49,9 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
       if(body.action==='capabilities'){
         const checks=await Promise.allSettled([admin.from('investment_monitor_health').select('last_run_at').eq('id',true).maybeSingle(),admin.from('investment_depot_requests').select('request_id').limit(0),admin.from('investment_portfolio_marks').select('id').eq('user_id',userId).limit(0),admin.from('investment_market_cache').select('symbol').eq('user_id',userId).limit(0),admin.from('deep_analyses').select('id').eq('user_id',userId).limit(0),admin.from('investment_position_events').select('id').eq('user_id',userId).limit(0),admin.from('investment_monitor_runs').select('last_run_at,checked,failed').eq('user_id',userId).maybeSingle(),admin.rpc('investition_scheduler_status',{})]);
         const health=checks[0].status==='fulfilled'?checks[0].value:null,depotReady=checks[1].status==='fulfilled'&&!checks[1].value.error;
+        checks.push(...await Promise.allSettled([admin.from('investment_assets').select('chart_display,news_monitor').eq('user_id',userId).limit(0),admin.from('investment_assets').select('delayed_settings,delayed_quote,delayed_status,delayed_probe').eq('user_id',userId).limit(0),admin.rpc('delayed_scheduler_status',{})]));
         const ready=i=>checks[i].status==='fulfilled'&&!checks[i].value.error;
-        return reply({ok:true,version:'40.0.0',features:['investment_review_v38','portfolio_monitor_v38','persistent_gemini_chat_v38','legacy_depot_v391','holding_editor_v391','depot_editor_v392','price_charts_v393','dashboard_audit_v394','cached_deep_v394','position_management_v40','quote_refresh_v40'],scheduler:checks[7]?.status==='fulfilled'&&!checks[7].value.error&&typeof checks[7].value.data==='object'?checks[7].value.data:null,monitor_owner_last_run:checks[6]?.status==='fulfilled'?checks[6].value.data?.last_run_at||null:null,monitor_failures:checks[6]?.status==='fulfilled'?checks[6].value.data?.failed||0:0,monitor_checked:checks[6]?.status==='fulfilled'?checks[6].value.data?.checked||0:0,eodhd_daily_budget:getEnv('HYBRID_EODHD_DAILY_BUDGET')===''?6:Number(getEnv('HYBRID_EODHD_DAILY_BUDGET')),cron_secret_configured:!!getEnv('CRON_SECRET'),depot_ready:depotReady,table_health:{depot:ready(1),history:ready(2),market_cache:ready(3),deep:ready(4),positions:ready(5)},monitor_last_run:health?.data?.last_run_at||null,alpha_configured:!!getEnv('ALPHAVANTAGE_API_KEY'),eodhd_configured:!!getEnv('EODHD_API_TOKEN'),chat_provider:'gemini',chat_configured:getEnv('DEEP_GEMINI_FREE_TIER_CONFIRMED')==='true'&&!!getEnv('GEMINI_API_KEY')&&FREE_DEEP_MODELS.includes(getEnv('DEEP_GEMINI_MODEL'))});
+        return reply({ok:true,version:'42.0.0',features:['investment_review_v38','portfolio_monitor_v38','persistent_gemini_chat_v38','legacy_depot_v391','holding_editor_v391','depot_editor_v392','price_charts_v393','dashboard_audit_v394','cached_deep_v394','position_management_v40','quote_refresh_v40','external_quotes_v41','manual_analysis_v41','news_only_monitor_v41','delayed_valuation_v42'],scheduler:checks[7]?.status==='fulfilled'&&!checks[7].value.error&&typeof checks[7].value.data==='object'?checks[7].value.data:null,monitor_owner_last_run:checks[6]?.status==='fulfilled'?checks[6].value.data?.last_run_at||null:null,monitor_failures:checks[6]?.status==='fulfilled'?checks[6].value.data?.failed||0:0,monitor_checked:checks[6]?.status==='fulfilled'?checks[6].value.data?.checked||0:0,eodhd_daily_budget:getEnv('HYBRID_EODHD_DAILY_BUDGET')===''?6:Number(getEnv('HYBRID_EODHD_DAILY_BUDGET')),cron_secret_configured:!!getEnv('CRON_SECRET'),depot_ready:depotReady,table_health:{depot:ready(1),history:ready(2),market_cache:ready(3),deep:ready(4),positions:ready(5),display:ready(8),delayed:ready(9)},monitor_last_run:health?.data?.last_run_at||null,alpha_configured:!!getEnv('ALPHAVANTAGE_API_KEY'),eodhd_configured:!!getEnv('EODHD_API_TOKEN'),delayed_scheduler:checks[10]?.status==='fulfilled'&&!checks[10].value.error&&typeof checks[10].value.data==='object'?checks[10].value.data:null,quote_mode:'manual',analysis_mode:'manual',monitor_mode:'news_only',display_provider:'tradingview',chat_provider:'gemini',chat_configured:getEnv('DEEP_GEMINI_FREE_TIER_CONFIRMED')==='true'&&!!getEnv('GEMINI_API_KEY')&&FREE_DEEP_MODELS.includes(getEnv('DEEP_GEMINI_MODEL'))});
       }
       const ownAsset=async(id,owner=userId)=>{
         if(!uuid(id))throw new ReviewError('Wertpapier-ID fehlt.',400);
@@ -131,8 +135,8 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
         if(!id)return null;const r=result(await admin.from('investment_reviews').select('*').eq('id',id).eq('asset_id',asset.id).eq('user_id',asset.user_id).maybeSingle(),'Analyse nicht lesbar.');
         if(!r||r.user_id!==asset.user_id||r.asset_id!==asset.id)return null;return {...r.snapshot,id:r.id,asset_id:asset.id};
       };
-      let remainingNetwork=2,remainingNews=2;
-      const reviewOne=async(asset,input,{scheduled=false,requestId=crypto.randomUUID(),leaseToken=null}={})=>{
+      let remainingNews=2;
+      const reviewOne=async(asset,input,{requestId=crypto.randomUUID(),leaseToken=null}={})=>{
        const run=async token=>{
         const prior=result(await admin.from('investment_reviews').select('*').eq('user_id',asset.user_id).eq('request_id',requestId).maybeSingle(),'Anfrageprüfung fehlgeschlagen.');
         if(prior){if(prior.asset_id!==asset.id)throw new ReviewError('Anfragereferenz gehört zu einem anderen Wertpapier.',409);return {...prior.snapshot,id:prior.id,asset_id:asset.id,saved:true};}
@@ -141,23 +145,21 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
           const direction=holding.every(p=>String(p.direction||'').toLowerCase()==='long')?'long':holding.every(p=>String(p.direction||'').toLowerCase()==='short')?'short':'unknown';
           return matched.length?{quantity,direction,unsupported_exposure:matched.length!==holding.length,average_entry_price:quantity>0&&holding.every(p=>Number(p.average_entry_price)>0)?holding.reduce((s,p)=>s+Math.abs(Number(p.quantity)||0)*Number(p.average_entry_price),0)/quantity:null}:null;
         };
-        const adapters=reviewMarketAdapters(admin,asset.user_id,{getEnv,fetchImpl,force:body.force_quote===true&&!scheduled,allowNetwork:!scheduled||remainingNetwork>0});
-        const fetchSource=adapters.fetchSource;adapters.fetchSource=async(...args)=>{if(scheduled)remainingNetwork--;return fetchSource(...args);};
+        const adapters=reviewMarketAdapters(admin,asset.user_id,{getEnv,fetchImpl,force:body.force_quote===true});
         let market;
         return runInvestmentReview(input,{
-          now,previous:()=>readReview(asset),position:readPosition,preserveManualSources:scheduled,
+          now,previous:()=>readReview(asset),position:readPosition,
           readNotes:async()=>result(await admin.from('investment_chat_messages').select('id,role,content,created_at').eq('user_id',asset.user_id).eq('asset_id',asset.id).in('role',['user','note']).order('sequence',{ascending:false}).limit(5),'Gesprächsannahmen nicht erreichbar.')||[],
-          loadMarket:async()=>{market=await acquireReviewMarket(input,adapters,now());await recordQuote(asset,input,market);if(!scheduled&&market?.bars?.length){const quota=await admin.rpc('reserve_investment_operation',{p_user_id:asset.user_id,p_kind:'review'});if(quota.error||quota.data!==true)throw new ReviewError('Manuelles V38-Prüflimit erreicht. Bereits gespeicherten Bericht öffnen.',429);}return market;},
+          loadMarket:async()=>{market=await acquireReviewMarket(input,adapters,now());await recordQuote(asset,input,market);if(market?.bars?.length){const quota=await admin.rpc('reserve_investment_operation',{p_user_id:asset.user_id,p_kind:'review'});if(quota.error||quota.data!==true)throw new ReviewError('Manuelles V38-Prüflimit erreicht. Bereits gespeicherten Bericht öffnen.',429);}return market;},
           readNews:async(i,n)=>{
             const sources=result(await admin.from('market_news').select('*').eq('is_published',true).gte('published_at',new Date(n.getTime()-i.news_days*86400000).toISOString()).order('published_at',{ascending:false}).limit(1000),'News nicht erreichbar.')||[];
-            if(!scheduled)return sources;
-            let feed;try{feed=await targetedFeed(asset,{now:n,allowNetwork:remainingNews>0,fetchImpl:async(...args)=>{remainingNews--;return fetchImpl(...args);},parseRss,
-              read:async()=>result(await admin.from('investment_news_cache').select('*').eq('user_id',asset.user_id).eq('asset_id',asset.id).maybeSingle(),'Newszwischenspeicher nicht erreichbar.'),
-              write:async row=>result(await admin.from('investment_news_cache').upsert({user_id:asset.user_id,asset_id:asset.id,...row},{onConflict:'user_id,asset_id'}),'Newszwischenspeicher nicht gespeichert.')});}catch{feed={sources:[],status:'failed',fetched_at:null,error:'Gezielter Newszwischenspeicher nicht verfügbar; vorhandene Feed-Belege bleiben erhalten.'};}
-            return {sources:[...sources,...feed.sources],targeted_feed:feed};
+            // Include already collected headlines; manual research below is the only new discovery.
+            let cached=null;try{cached=await admin.from('investment_news_cache').select('*').eq('user_id',asset.user_id).eq('asset_id',asset.id).maybeSingle();}catch{}
+            const feed=cached?.data?.query===(asset.company||asset.symbol).trim()?cached.data:null;
+            return {sources:[...sources,...(feed?.sources||[])],targeted_feed:feed};
           },
-          discover:scheduled?null:async(i,n)=>(await discoverFreeSources(i,{parseRss,fetchImpl,now:n})).sources,
-          manualSources:scheduled?null:async(i,n)=>loadManualSources(i,{getPage,now:n}),
+          discover:async(i,n)=>(await discoverFreeSources(i,{parseRss,fetchImpl,now:n})).sources,
+          manualSources:async(i,n)=>loadManualSources(i,{getPage,now:n}),
           save:async snapshot=>{
             const key=await reviewFingerprint(snapshot),commit=await admin.rpc('commit_investment_review',{p_user_id:asset.user_id,p_asset_id:asset.id,p_token:token,p_request_id:requestId,p_snapshot:snapshot,p_key:key});
             if(commit.error||!uuid(commit.data))throw new ReviewError('Bericht nicht gespeichert.',503);
@@ -167,6 +169,44 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
        };
        return leaseToken?run(leaseToken):withLease(asset,'review',run);
       };
+      const monitorNews=async(asset)=>withLease(asset,'review',async()=>{
+        const n=now();let rows=[],failed=false,error=null,feed=null,previous=null;
+        try{rows=result(await admin.from('market_news').select('*').eq('is_published',true).gte('published_at',new Date(n.getTime()-14*86400000).toISOString()).order('published_at',{ascending:false}).limit(1000),'Newsbestand nicht erreichbar.')||[];}
+        catch{failed=true;error='Newsbestand nicht erreichbar; der letzte manuelle Bericht bleibt unverändert.';}
+        try{feed=await targetedFeed(asset,{now:n,allowNetwork:remainingNews>0,fetchImpl:async(...args)=>{remainingNews--;return fetchImpl(...args);},parseRss,
+          read:async()=>result(await admin.from('investment_news_cache').select('*').eq('user_id',asset.user_id).eq('asset_id',asset.id).maybeSingle(),'Newszwischenspeicher nicht erreichbar.'),
+          write:async row=>result(await admin.from('investment_news_cache').upsert({user_id:asset.user_id,asset_id:asset.id,...row},{onConflict:'user_id,asset_id'}),'Newszwischenspeicher nicht gespeichert.')});}
+        catch{feed={sources:[],status:'failed',error:'Gezielte Recherche derzeit nicht erreichbar.'};}
+        try{previous=await readReview(asset);}catch{failed=true;error='Vorheriger Bericht nicht lesbar; Newsprüfung mit eingeschränktem Vergleich.';}
+        const news_monitor=newsMonitorSnapshot(asset,{rows,feed,previous,now:n,failed,error});
+        result(await admin.from('investment_assets').update({news_monitor}).eq('id',asset.id).eq('user_id',asset.user_id),'V41-Newsstatus nicht gespeichert. V41-SQL prüfen.');
+        return {status:news_monitor.status,error:failed?error:null};
+      });
+      if(body.action==='save_chart_display'){
+        if(body.manual_start!==true)throw new ReviewError('Chartzuordnung ausdrücklich bestätigen.',400);
+        const asset=await ownAsset(body.asset_id);let chart_display;
+        try{chart_display=validateChartDisplay(asset,body.chart);}catch(e){throw new ReviewError(e.message);}
+        return await withLease(asset,'review',async()=>{result(await admin.from('investment_assets').update({chart_display}).eq('id',asset.id).eq('user_id',userId),'Chartzuordnung nicht gespeichert. V41-SQL prüfen.');return reply({ok:true,asset:{...asset,chart_display}});});
+      }
+      if(body.action==='probe_delayed_quote'){
+        if(body.manual_start!==true)throw new ReviewError('Quelle ausdrücklich testen.',400);const asset=await ownAsset(body.asset_id);if(asset.archived_at)throw new ReviewError('Archivierten Wert zuerst wieder aufnehmen.');let delayed_probe;
+        return await withLease(asset,'review',async()=>{
+        try{delayed_probe=await probeDelayedAsset(asset,body.settings,{admin,fetchImpl,now:now()});}catch(e){throw new ReviewError(e.message);}
+        const saved=result(await admin.from('investment_assets').update({delayed_probe}).eq('id',asset.id).eq('user_id',userId).select('*').single(),'Testergebnis nicht gespeichert. V42-SQL prüfen.');return reply({ok:true,probe:delayed_probe,asset:saved});
+        });
+      }
+      if(body.action==='save_delayed_settings'){
+        if(body.manual_start!==true)throw new ReviewError('Bewertungsquelle ausdrücklich speichern.',400);
+        const asset=await ownAsset(body.asset_id);let delayed_settings;try{delayed_settings=testedDelayedSettings(asset,body.settings,now());}catch(e){throw new ReviewError(e.message);}
+        const saved=result(await admin.rpc('configure_delayed_settings',{p_user_id:userId,p_asset_id:asset.id,p_settings:delayed_settings}),'V42-Einstellungen nicht gespeichert. Test wiederholen oder SQL prüfen.');if(!saved?.id)throw new ReviewError('Bewertungszuordnung zwischenzeitlich geändert. Erneut laden und testen.',409);return reply({ok:true,asset:saved});
+      }
+      if(['refresh_delayed_quotes','monitor_quotes'].includes(body.action)){
+        let owned=[];
+        if(cron){const all=result(await admin.from('investment_assets').select('*').limit(500),'Bewertungsquellen nicht lesbar.')||[];owned=all.filter(a=>a.delayed_settings?.enabled&&!a.archived_at).sort((a,b)=>(Date.parse(a.delayed_status?.attempted_at)||0)-(Date.parse(b.delayed_status?.attempted_at)||0));const owner=owned[0]?.user_id;owned=owned.filter(a=>a.user_id===owner).slice(0,40);if([0,6].includes(now().getUTCDay()))return reply({ok:true,results:[],market_closed:true});}
+        else{if(body.manual_start!==true||!Array.isArray(body.asset_ids)||!body.asset_ids.length||body.asset_ids.length>40)throw new ReviewError('Ein bis 40 eigene Werte ausdrücklich prüfen.',400);for(const id of [...new Set(body.asset_ids)])owned.push(await ownAsset(id));}
+        const results=[];for(const owner of [...new Set(owned.map(a=>a.user_id))])results.push(...await refreshDelayedAssets(owned.filter(a=>a.user_id===owner).slice(0,40),{admin,fetchImpl,now:now()}));
+        return reply({ok:true,results,...(userId?await optionalOverview(userId):{})});
+      }
       if(body.action==='get_chart_series'){
         if(!Array.isArray(body.asset_ids)||body.asset_ids.length<1||body.asset_ids.length>24||body.asset_ids.some(id=>!uuid(id)))throw new ReviewError('Ein bis 24 eigene Wertpapier-IDs für Kursverläufe angeben.',400);
         const ids=[...new Set(body.asset_ids)],owned=result(await admin.from('investment_assets').select('*').eq('user_id',userId).in('id',ids),'Eigene Werte nicht lesbar.')||[];
@@ -199,7 +239,7 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
         });
       }
       if(body.action==='save_quote_settings'){
-        if(body.manual_start!==true||typeof body.enabled!=='boolean')throw new ReviewError('Kursautomatik ausdrücklich speichern.',400);
+        if(body.manual_start!==true||typeof body.enabled!=='boolean')throw new ReviewError('Manuelle Datenquelle und Newsprüfung ausdrücklich speichern.',400);
         const asset=await ownAsset(body.asset_id);if(asset.archived_at&&body.enabled)throw new ReviewError('Wert erst wieder in Beobachtung aufnehmen.');const input=validateReviewInput({...asset.config,...body,symbol:asset.symbol,currency:asset.currency,manual_urls:[],research:false});
         if(![30,60,120,360,1440].includes(Number(body.refresh_minutes??60)))throw new ReviewError('Prüfintervall ungültig.');
         if(input.source==='eodhd'&&input.quote_symbol&&input.quote_symbol!==asset.symbol)throw new ReviewError('EODHD verwendet die genaue Wertpapierkennung '+asset.symbol+'.');
@@ -315,9 +355,8 @@ export function createInvestmentHandler({createClient,getEnv,fetchImpl=fetch,now
         if(userId)q=q.eq('user_id',userId);if(cron)q=q.lte('next_check_at',now().toISOString());
         const assets=result(await q,'Überwachung nicht erreichbar.')||[],results=[];
         let feedAges=[];if(assets.length){try{feedAges=result(await admin.from('investment_news_cache').select('user_id,asset_id,attempted_at').in('asset_id',assets.map(a=>a.id)),'Newswarteschlange nicht erreichbar.')||[];}catch{/* Per-value feed status reports the unavailable cache; keep the existing feed and reviews usable. */}}
-        assets.sort((a,b)=>(Date.parse(a.quote_status?.last_network_at)||0)-(Date.parse(b.quote_status?.last_network_at)||0)||(Date.parse(feedAges.find(c=>c.asset_id===a.id&&c.user_id===a.user_id)?.attempted_at)||0)-(Date.parse(feedAges.find(c=>c.asset_id===b.id&&c.user_id===b.user_id)?.attempted_at)||0));
-        for(const asset of assets){try{const config=validateReviewInput({...asset.config,symbol:asset.symbol,currency:asset.currency,company:asset.company,research:false,manual_urls:[]});const r=await reviewOne(asset,config,{scheduled:true});results.push({asset_id:asset.id,saved:r.saved});}catch(e){results.push({asset_id:asset.id,error:e instanceof ReviewError?e.message:'Prüfung nicht abgeschlossen.'});}finally{const minutes=[30,60,120,360,1440].includes(Number(asset.config?.refresh_minutes))?Number(asset.config.refresh_minutes):60;await admin.from('investment_assets').update({next_check_at:new Date(now().getTime()+minutes*60000).toISOString()}).eq('id',asset.id).eq('user_id',asset.user_id);}}
-        for(const owner of [...new Set(assets.map(a=>a.user_id))]){try{await portfolioOverview(owner);}catch{results.push({error:'Depotverlauf konnte nicht aktualisiert werden; Einzelberichte bleiben erhalten.'});}}
+        assets.sort((a,b)=>(Date.parse(feedAges.find(c=>c.asset_id===a.id&&c.user_id===a.user_id)?.attempted_at)||0)-(Date.parse(feedAges.find(c=>c.asset_id===b.id&&c.user_id===b.user_id)?.attempted_at)||0));
+        for(const asset of assets){try{const r=await monitorNews(asset);results.push({asset_id:asset.id,mode:'news_only',news_status:r.status,...(r.error?{error:r.error}:{})});}catch(e){results.push({asset_id:asset.id,error:e instanceof ReviewError?e.message:'Newsprüfung nicht abgeschlossen.'});}finally{const minutes=[30,60,120,360,1440].includes(Number(asset.config?.refresh_minutes))?Number(asset.config.refresh_minutes):60;await admin.from('investment_assets').update({next_check_at:new Date(now().getTime()+minutes*60000).toISOString()}).eq('id',asset.id).eq('user_id',asset.user_id);}}
         if(cron)for(const owner of [...new Set(assets.map(a=>a.user_id))]){const own=results.filter(r=>assets.some(a=>a.user_id===owner&&a.id===r.asset_id));await admin.from('investment_monitor_runs').upsert({user_id:owner,last_run_at:now().toISOString(),checked:own.length,failed:own.filter(r=>r.error).length},{onConflict:'user_id'});}
         if(cron)result(await admin.from('investment_monitor_health').upsert({id:true,last_run_at:now().toISOString(),checked:results.length}),'Hintergrundstatus nicht gespeichert.');
         return reply({ok:true,checked:results.length,results});

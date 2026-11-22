@@ -34,7 +34,7 @@ test('Observation comparison uses its common historical end date rather than mix
  for(const period of CHART_PERIODS){const html=watchComparison([a,b],{[a.id]:s,b:ss},{period,now,anchor:'latest'});assert.match(html,/<svg/);assert.match(html,/Datenstand 2026-10-09 · veraltet/);assert.doesNotMatch(html,/NaN|Infinity/);}
 });
 test('List rows have one consistent mini geometry and keep metrics and fetch explanations behind a closed disclosure',()=>{
- const html=assetRow(a,{index:0,holding,priceSeries:s,now}),front=html.split('<details')[0];assert.match(front,/price-sparkline/);assert.match(front,/Positionswert/);assert.match(front,/Kurs alt/);assert.match(front,/121/);assert.doesNotMatch(front,/Stückzahl|Ø Einstand|Bewertungskurs fehlt|TRADINGVIEW|pc-mini|<script|<iframe/i);assert.match(html,/<details class="direct-row-status row-details">/);assert.match(html,/Stückzahl/);assert.match(html,/data-holding-edit="0"/);
+ const html=assetRow(a,{index:0,holding,priceSeries:s,now}),front=html.split('<details')[0];assert.match(front,/price-sparkline/);assert.match(front,/Positionswert/);assert.match(front,/Bewertung alt/);assert.match(front,/121/);assert.doesNotMatch(front,/Stückzahl|Ø Einstand|Bewertungskurs fehlt|TRADINGVIEW|pc-mini|<script|<iframe/i);assert.match(html,/<details class="direct-row-status row-details">/);assert.match(html,/Stückzahl/);assert.match(html,/data-holding-edit="0"/);
  const missing=assetRow({...a,symbol:'AKZA.AS'},{index:1,now});assert.match(missing,/price-sparkline/);assert.match(missing,/Keine Historie/);assert.doesNotMatch(missing,/pc-mini|<iframe|<script/);
 });
 test('A compact mini uses its selected historical period and labels a shortened range rather than a daily return',()=>{

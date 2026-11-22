@@ -1,3 +1,4 @@
+import {createDelayedUI} from './delayed-ui.mjs';
 import {e,dateTime} from './investment-view.mjs';
 import {formatNumber} from './compact-analysis.mjs';
 import {shareNumber} from './quantity-format.mjs';
@@ -6,6 +7,7 @@ import {positionPanel,quotePanel,automationPanel,positionEventsHtml} from './pos
 import {refreshState,remoteSource} from './refresh-state.mjs';
 import {alphaSymbolFor} from './supabase/functions/_shared/review-market-input.mjs';
 import {PUBLIC_VENUES} from './supabase/functions/_shared/independent-market.mjs';
+import {newsMonitorHtml} from './news-monitor-view.mjs';
 
 export function suggestedQuoteSymbol(asset,source){
  if(source==='eodhd')return asset.symbol;
@@ -15,6 +17,7 @@ export function suggestedQuoteSymbol(asset,source){
 }
 export function createProductionUI({window,document,now=()=>new Date(),ensureAsset,onArchived=()=>{},getSelected,getPortfolio,getAssets,getSeries,getCapabilities,getRoute,getEpoch,getOwner,isRunning,setBusy,invoke,loadAssets,onAsset,holdingEditor,status}){
  const $=id=>document.getElementById(id);let selectedKey='',tab='overview',busy=false,eventToken=0,archiveRequest=null,archiveAsset=null,eventsKey='';
+ const delayed=createDelayedUI({document,invoke,getSelected,getEpoch,getCapabilities,isRunning,setBusy,onAsset,loadAssets});
  const same=(epoch,id)=>epoch===getEpoch()&&(!id||getSelected()?.id===id);
  const localStatus=(id,message,bad=false)=>{const el=$(id);el.textContent=message;el.setAttribute('role',bad?'alert':'status');};
  function setTab(value){
@@ -22,13 +25,14 @@ export function createProductionUI({window,document,now=()=>new Date(),ensureAss
   if(value==='activity'&&getSelected()?.id&&eventsKey!==getSelected().id)loadEvents();
  }
  function render(){
-  const a=getSelected(),detail=getRoute()==='detail';$('rvDetailTabs').hidden=!detail;
+  const a=getSelected(),detail=getRoute()==='detail';delayed.render();$('rvDetailTabs').hidden=!detail;
   if(a?.id!==selectedKey){selectedKey=a?.id||'';tab='overview';eventsKey='';$('rvActivityList').innerHTML='';$('rvQuoteSetupPanel').hidden=true;$('rvArchivePanel').hidden=true;archiveRequest=null;archiveAsset=null;}
   $('rvOverviewContent').hidden=!detail||tab!=='overview';$('rvAnalysisContent').hidden=detail&&tab!=='analysis';$('rvActivityContent').hidden=!detail||tab!=='activity';
   for(const [name,id]of [['overview','rvTabOverview'],['analysis','rvTabAnalysis'],['activity','rvTabActivity']]){$(id).setAttribute('aria-selected',String(tab===name));$(id).setAttribute('tabindex',tab===name?'0':'-1');}
-  if(!detail||!a){$('rvPositionSummary').hidden=true;$('rvQuoteStatus').hidden=true;return;}
+  if(!detail||!a){$('rvPositionSummary').hidden=true;$('rvQuoteStatus').hidden=true;$('rvNewsMonitor').hidden=true;return;}
   const h=getPortfolio()?.holdings?.find(h=>h.asset_id===a.id),q=displayQuote(a,{priceSeries:getSeries()[a.id],now:now()});
-  $('rvMarketSummary').innerHTML='<p class="compact-eyebrow">Kurs je Anteil</p><div class="security-price">'+(q.price===null?'—':e(formatNumber(q.price)))+' <small>'+e(a.currency)+'</small></div><p class="security-price-date">'+e(q.price_date?'Schlusskurs vom '+q.price_date:'Noch kein gültiger Kurs')+(q.status==='stale'?' · veraltet':'')+' · '+e(q.source||'Gespeicherter Kurs')+'</p>';
+  $('rvMarketSummary').innerHTML='<p class="security-price-date">Kursanzeige: TradingView · eigene Bewertungsdaten: '+e(q.price_at?dateTime(q.price_at):q.price_date||'noch nicht geladen')+(q.status==='stale'?' · veraltet':'')+' · Analysen nur manuell</p>';
+  $('rvNewsMonitor').hidden=false;$('rvNewsMonitor').innerHTML=newsMonitorHtml(a);
   $('rvPositionSummary').hidden=false;$('rvPositionSummary').innerHTML=positionPanel(a,h);$('rvQuoteStatus').hidden=false;$('rvQuoteStatus').innerHTML=quotePanel(a,{capabilities:getCapabilities(),now:now()});
   $('rvArchiveValue').hidden=!a.id;$('rvArchiveValue').disabled=busy||!!a.archived_at;$('rvArchiveValue').textContent=a.archived_at?'Wert ist archiviert':'Wert entfernen / archivieren';
  }
@@ -43,15 +47,15 @@ export function createProductionUI({window,document,now=()=>new Date(),ensureAss
  }
  async function saveQuotes(event){
   event.preventDefault();const a=getSelected(),epoch=getEpoch();if(!a?.id||busy||isRunning())return;busy=true;setBusy(true);$('qsSave').disabled=true;localStatus('qsStatus','Kurseinstellungen speichern …');
-  try{const r=await invoke({action:'save_quote_settings',manual_start:true,asset_id:a.id,source:$('qsSource').value,quote_symbol:$('qsSymbol').value.trim().toUpperCase(),quote_confirmed:$('qsConfirmed').checked,enabled:$('qsEnabled').checked,refresh_minutes:Number($('qsInterval').value)});if(!same(epoch,a.id))return;onAsset(r.asset);localStatus('qsStatus','Gespeichert. Ein eingerichteter Hintergrundjob prüft diese Quelle im gewählten Intervall. „Jetzt aktualisieren“ startet einen einzelnen Kursabruf.');}
+  try{const r=await invoke({action:'save_quote_settings',manual_start:true,asset_id:a.id,source:$('qsSource').value,quote_symbol:$('qsSymbol').value.trim().toUpperCase(),quote_confirmed:$('qsConfirmed').checked,enabled:$('qsEnabled').checked,refresh_minutes:Number($('qsInterval').value)});if(!same(epoch,a.id))return;onAsset(r.asset);localStatus('qsStatus','Gespeichert. Das Intervall gilt nur für die Newsprüfung. Diese Analysequelle wird manuell geladen. Offizielle automatische Depotkurse werden getrennt eingerichtet; TradingView liefert die Kursanzeige.');}
   catch(error){if(same(epoch,a.id))localStatus('qsStatus',error.message,true);}
   finally{if(epoch===getEpoch()){busy=false;setBusy(false);$('qsSave').disabled=false;}}
  }
  async function refreshQuotes(ids=null){
   if(busy||isRunning())return;const epoch=getEpoch();let candidates;
   if(ids)candidates=ids;else candidates=getAssets().filter(a=>!a.archived_at&&(getRoute()==='watch'?a.watchlisted:a.is_portfolio)&&remoteSource(a.config?.source)&&refreshState(a,{capabilities:getCapabilities(),now:now()}).code!=='cooldown').sort((a,b)=>(Date.parse(a.quote_status?.attempt?.at)||0)-(Date.parse(b.quote_status?.attempt?.at)||0)).map(a=>a.id);
-  if(!candidates.length){status('Keine abrufbare automatische Kursquelle. Beim Wert „Kursautomatik einrichten“ wählen; Anbieterpausen bleiben bestehen.',true,'ivStatus');if(getSelected()?.id)configureQuotes();return;}
-  busy=true;setBusy(true);$('ivRefreshQuotes').disabled=true;status('Kurse aktualisieren … Keine KI.',false,'ivStatus');
+  if(!candidates.length){status('Noch keine abrufbare manuelle Datenquelle eingerichtet. Beim Wert die Analysequelle wählen oder CSV importieren. TradingView zeigt Kurse davon unabhängig.',true,'ivStatus');if(getSelected()?.id)configureQuotes();return;}
+  busy=true;setBusy(true);$('ivRefreshQuotes').disabled=true;status('Bewertungsdaten manuell aktualisieren … Keine KI und keine neue Analyse.',false,'ivStatus');
   try{const r=await invoke({action:'refresh_quotes',manual_start:true,asset_ids:candidates.slice(0,6)});if(epoch!==getEpoch())return;for(const v of r.results||[])if(v.asset)onAsset(v.asset);await loadAssets({force:true,sync:false});if(epoch!==getEpoch())return;const bad=(r.results||[]).filter(v=>v.error||['failed','not_run'].includes(v.attempt?.status));status((r.results?.length||0)+' Wert(e) geprüft'+(candidates.length>6?' · weitere Werte über den nächsten Lauf.':'.')+(bad.length?' '+bad.length+' Abruf(e) mit Hinweis; Details am Wertpapier.':' Datenstand am Chart beachten.'),bad.length>0,'ivStatus');}
   catch(error){if(epoch===getEpoch())status(error.message,true,'ivStatus');}
   finally{if(epoch===getEpoch()){busy=false;setBusy(false);$('ivRefreshQuotes').disabled=false;render();}}
@@ -85,6 +89,7 @@ export function createProductionUI({window,document,now=()=>new Date(),ensureAss
   if(b.dataset.holdingClose!==undefined){const a=getAssets()[Number(b.dataset.holdingClose)];if(a&&!busy)return holdingEditor.open(a,{mode:'close'});}
   if(b.dataset.removeWatch!==undefined)return removeWatch(getAssets()[Number(b.dataset.removeWatch)]);
   if(b.id==='rvConfigureQuotes')return configureQuotes();
+  if(b.id==='rvChoosePriceSource'){setTab('analysis');$('rvInputs').open=true;$('rvQuoteSettings').open=true;$('rvQuoteSettings').scrollIntoView?.({block:'start',behavior:'smooth'});}
   if(b.id==='rvQuoteNow')refreshQuotes([getSelected()?.id].filter(Boolean));
   if(b.id==='ivRefreshQuotes')return refreshQuotes();
   if(b.id==='rvArchiveValue')openArchive();
@@ -98,6 +103,6 @@ export function createProductionUI({window,document,now=()=>new Date(),ensureAss
  $('qsForm').addEventListener('submit',saveQuotes);$('qsSource').addEventListener('change',()=>{const a=getSelected();if(!a)return;$('qsSymbol').value=suggestedQuoteSymbol(a,$('qsSource').value);$('qsConfirmed').checked=false;quoteHelp();});
  $('qsSymbol').addEventListener('input',()=>{$('qsConfirmed').checked=false;});$('rvArchiveConfirmed').addEventListener('change',()=>{$('rvArchiveSubmit').disabled=!$('rvArchiveConfirmed').checked||busy;});
  const timer=window.setInterval?.(()=>{if(!document.hidden&&getOwner()&&!busy&&!isRunning())return loadAssets({force:false,sync:false});},120000);
- function reset(){eventToken++;eventsKey='';selectedKey='';tab='overview';busy=false;archiveAsset=null;archiveRequest=null;$('rvQuoteSetupPanel').hidden=true;$('rvArchivePanel').hidden=true;$('rvActivityList').innerHTML='';$('qsStatus').textContent='';$('rvArchiveStatus').textContent='';$('ivRefreshQuotes').disabled=false;}
+ function reset(){delayed.reset();eventToken++;eventsKey='';selectedKey='';tab='overview';busy=false;archiveAsset=null;archiveRequest=null;$('rvQuoteSetupPanel').hidden=true;$('rvArchivePanel').hidden=true;$('rvActivityList').innerHTML='';$('qsStatus').textContent='';$('rvArchiveStatus').textContent='';$('ivRefreshQuotes').disabled=false;}
  return {render,renderOverview,setTab,configureQuotes,refreshQuotes,removeWatch,loadEvents,openArchive,archive,reset,destroy(){if(timer)window.clearInterval?.(timer);reset();}};
 }

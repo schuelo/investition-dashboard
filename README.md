@@ -1,4 +1,36 @@
-# V40.0.0 — Depot, direkte Bestandsverwaltung und nachvollziehbare Kursautomatik
+# V42.0.0 — gettex-Anzeige und getrennte offizielle Depotbewertung
+
+Stand: **22.11.2026**. Vollständiges Update auf Basis V41.0.0. Anleitung: [INSTALLATION-V42.md](INSTALLATION-V42.md). Prüfnachweis: [TESTPROTOKOLL-V42.md](TESTPROTOKOLL-V42.md).
+
+- **gettex-Kursanzeige:** alternative TradingView-Zuordnung für dieselbe bestätigte ISIN in EUR, beispielsweise K+S `GETTEX:SDF`. Die ursprüngliche Depotnotierung bleibt erhalten. Widgetpreise werden nicht exportiert.
+- **Optionale offizielle Depotbewertung:** separater verzögerter Xetra-/Frankfurt-Dateidienst der Deutschen Börse. Zuerst die private Nutzung prüfen und die Quelle erfolgreich testen; erst ausdrückliches Speichern aktiviert die automatische Bewertung. Ein Quellentest verändert keine aktive Bewertung.
+- **Analyse, Deep, Szenarien und KI:** bleiben manuell. Neuere Depotkurse ändern keine alten Analysen; die Oberfläche weist auf eine erneute Prüfung hin.
+- **Nachrichten und Telegram:** bisherige Functions und Zeitpläne bleiben erhalten. Der zusätzliche Kursjob ist getrennt und auf ausdrücklich aktivierte Werte begrenzt.
+- **651 Anwendungstests und 269 SQL-Prüfungen bestanden.** Bestände, Einstandspreise, Berichte und Gespräche bleiben erhalten. Gerenderte V42-Browser-/iPhone-Prüfung hier nicht möglich.
+
+**Aktivierung:** gesamten Inhalt einschließlich Unterordnern ins bestehende Repository übernehmen, dann **Actions → V42 gettex und offizielle Depotkurse veröffentlichen → Run workflow**. Anmeldung und Serverstatus müssen **42.0.0** zeigen. Die optionale Eingabe `live_quote_probe` prüft einen echten offiziellen Download vor Datenbank-/Deploymentänderungen.
+
+**Echte Kursversorgung noch nicht abgenommen:** Das offizielle Dateiverzeichnis war erreichbar, die sehr kurz gültigen signierten Kursdateien waren beim Download in dieser Umgebung bereits abgelaufen. Deshalb bleibt die neue offizielle Kursautomatik bis zu einem erfolgreichen eigenen Test gesperrt. Es gibt keine Zusage für kostenlose permanente Verfügbarkeit oder vollständige Handelsabdeckung. gettex wird als Anzeige eingebettet; sein direkter CSV-Abruf war hier mit HTTP 403 nicht nutzbar.
+
+---
+
+# Historischer Stand V41.0.0 — TradingView-Kursansicht, manuelle Analysen und bestehender Newsbot
+
+Stand: **21.11.2026**. Vollständiges Update auf Basis des geprüften V40-Pakets einschließlich CI-Korrektur. Aktuelle Anleitung: [INSTALLATION-V41.md](INSTALLATION-V41.md). Prüfnachweis: [TESTPROTOKOLL-V41.md](TESTPROTOKOLL-V41.md).
+
+- **Kursanzeige:** TradingView ist die Hauptansicht beim Wertpapier. Kennung, Börsenplatz und Währung einmal prüfen und bestätigen; gespeicherte Zuordnungen werden beim nächsten Öffnen automatisch geladen. Kein eigener TradingView-API-Schlüssel erforderlich.
+- **Analyse, Deep, Szenarien und KI:** nur auf manuellen Start. Die Depot-Hintergrundprüfung ruft keine Kursanbieter ab und berechnet keine Chartanalyse oder Simulation.
+- **Nachrichten:** Der separate Depotmonitor prüft News und zeigt neue Meldungen mit Datum beim Wert. Bestehende Newsbot- und Telegram-Funktionen sowie deren bisherige Zeitpläne bleiben unverändert.
+- **Bewertung:** TradingView-Widgetwerte werden nicht exportiert. Depotwert, Miniverläufe und Berechnungen nutzen die datierten gespeicherten bzw. manuell geladenen Kursdaten. Diese Trennung ist in der Oberfläche sichtbar.
+- **Bestände, Berichte und Gespräche:** bleiben erhalten. Die Migration ergänzt ausschließlich getrennte Chart- und Newsfelder.
+
+**Aktivierung:** vollständigen Paketinhalt einschließlich Unterordnern ins bestehende Repository übernehmen. Dann **Actions → V41 TradingView und manuelle Analysen veröffentlichen → Run workflow**. Die neue Action prüft Anwendung und SQL, ergänzt die Datenbank, deployt nur die betroffene Function und veröffentlicht die Website. Vorhandene Secrets werden weiterverwendet. Auf der Anmeldeseite und beim Serverstatus muss anschließend **41.0.0** stehen.
+
+Kostenfreie Analysedatenanbieter und KI behalten ihre Kontingente. Der unveränderte Newsbot kann weiterhin seine bisher konfigurierten Datenquellen und Budgets verwenden. Die neue Kursanzeige beseitigt diese Grenzen nicht, verbraucht aber kein eigenes EODHD-/Alpha-Vantage-Kurskontingent.
+
+---
+
+# Historischer Stand V40.0.0 — Depot, direkte Bestandsverwaltung und nachvollziehbare Kursautomatik
 
 **CI-Korrektur vom 21.11.2026:** Der alte automatische Workflow `check-v37-ui.yml` installiert jetzt zuerst die in `package-lock.json` festgelegten Prüfwerkzeuge. Ohne diesen Schritt fehlen auf einem frischen GitHub-Runner die PostgreSQL-Testabhängigkeiten. Der Workflow heißt nun **Dashboard prüfen** und prüft zusätzlich SQL. Ein vorhandenes V40-Repository benötigt dafür nur die korrigierte Workflow-Datei; kein neues SQL oder Function-Deployment. Anleitung siehe unten in `INSTALLATION-V40.md`, Abschnitt „Fehler im automatischen V37-Prüflauf“.
 
