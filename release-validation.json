@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "tested": "2026-11-23",
+  "tests_passed": 94,
+  "tests_failed": 0,
+  "newsbot_unchanged": [
+    "_shared/cors.ts",
+    "_shared/digest-logic.ts",
+    "_shared/market-intelligence.ts",
+    "_shared/multisource-sources-v294.ts",
+    "_shared/signal-trigger.mjs",
+    "send-digest/index.ts",
+    "send-news-alerts/index.ts",
+    "sync-news/index.ts"
+  ],
+  "production_deployed": false,
+  "physical_iphone_tested": false,
+  "source_sha256": "3bdc63c570f15b4e5ee0954030c412a630760f56c01d032886ba6535c1a0c9a8"
+}

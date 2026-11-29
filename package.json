@@ -1,12 +1,8 @@
 {
-  "name": "investition-dashboard",
+  "name": "investition-neubau",
+  "version": "1.0.0",
   "private": true,
-  "scripts": {
-    "test": "node --test tests/*.test.mjs",
-    "check:sql": "node scripts/check-v38-sql.mjs && node scripts/check-v39-sql.mjs && node scripts/check-v39-1-sql.mjs && node scripts/check-v39-2-sql.mjs && node scripts/check-v40-sql.mjs && node scripts/check-v41-sql.mjs && node scripts/check-v42-sql.mjs",
-    "build:static": "node scripts/build-static.mjs"
-  },
-  "devDependencies": {
-    "@electric-sql/pglite": "0.5.16"
-  }
+  "type": "module",
+  "scripts": {"test": "node --test tests/*.test.mjs", "build": "node scripts/build.mjs", "dev": "node scripts/dev.mjs", "check": "node scripts/check.mjs"},
+  "devDependencies": {"@electric-sql/pglite": "0.5.16"}
 }

@@ -1,0 +1,10 @@
+[
+  "_shared/cors.ts",
+  "_shared/digest-logic.ts",
+  "_shared/market-intelligence.ts",
+  "_shared/multisource-sources-v294.ts",
+  "_shared/signal-trigger.mjs",
+  "send-digest/index.ts",
+  "send-news-alerts/index.ts",
+  "sync-news/index.ts"
+]

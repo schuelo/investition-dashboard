@@ -1,0 +1,16 @@
+import {readFileSync,writeFileSync,readdirSync,mkdirSync,existsSync,lstatSync,copyFileSync,rmSync} from 'node:fs';import {resolve,join,dirname,relative,sep,isAbsolute} from 'node:path';import {fileURLToPath} from 'node:url';import {randomUUID} from 'node:crypto';
+const project=fileURLToPath(new URL('../',import.meta.url));
+const inside=(base,path)=>{const r=relative(base,path);return r===''||!isAbsolute(r)&&r!=='..'&&!r.startsWith('..'+sep);};
+function files(root){const out=[];function walk(dir){for(const entry of readdirSync(dir,{withFileTypes:true})){if(['.git','node_modules','.openai','test-results'].includes(entry.name))continue;const p=join(dir,entry.name);if(entry.isSymbolicLink())continue;if(entry.isDirectory())walk(p);else if(entry.isFile())out.push(relative(root,p).split(sep).join('/'));}}walk(root);return out;}
+function safe(target,name){if(!name||name.startsWith('/')||name.split(/[\\/]/).some(s=>s==='..'||s==='.git')||/(^|\/)\.env/.test(name))throw Error('Unsicherer Austauschpfad.');const path=resolve(target,...name.split('/'));if(!inside(target,path)||path===target)throw Error('Austauschpfad außerhalb des Repositorys.');let at=target;for(const part of name.split('/')){at=join(at,part);if(existsSync(at)&&lstatSync(at).isSymbolicLink())throw Error('Symlink im Austauschpfad: '+name);}return path;}
+export function replaceRepository({target,source=project,backupRoot}={}){
+ const destination=resolve(target||'');source=resolve(source);if(inside(destination,source)||inside(source,destination)||!existsSync(join(destination,'.git')))throw Error('Ein separates bestehendes Git-Repository als --target auswählen. .git bleibt erhalten.');
+ const old=JSON.parse(readFileSync(join(source,'maintenance/replace-list.json'),'utf8')),fresh=files(source),all=[...new Set([...old,...fresh])];for(const name of all)safe(destination,name);
+ const backup=resolve(backupRoot||destination+'.investition-sicherung-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8));if(inside(destination,backup)||inside(source,backup))throw Error('Sicherung muss außerhalb von Quell- und Zielordner liegen.');mkdirSync(backup,{recursive:true});
+ let saved=0,removed=0;for(const name of all){const p=safe(destination,name);if(existsSync(p)&&lstatSync(p).isFile()){const b=join(backup,name);mkdirSync(dirname(b),{recursive:true});copyFileSync(p,b);saved++;}}
+ writeFileSync(join(backup,'AUSTAUSCH.json'),JSON.stringify({date:new Date().toISOString(),target:destination,files:all.filter(n=>existsSync(join(backup,n)))},null,2));
+ for(const name of old){const p=safe(destination,name);if(existsSync(p)&&lstatSync(p).isFile()){rmSync(p);removed++;}}
+ for(const name of fresh){const p=safe(destination,name);mkdirSync(dirname(p),{recursive:true});copyFileSync(join(source,name),p);}
+ return {target:destination,backup,saved,removed,copied:fresh.length,next:'In GitHub Desktop Änderungen prüfen, committen und Push origin wählen. Danach den einen Neubau-Workflow starten.'};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url))try{const i=process.argv.indexOf('--target');if(i<0)throw Error('Aufruf: node scripts/replace-repository.mjs --target /PFAD/ZUM/REPOSITORY');console.log(JSON.stringify(replaceRepository({target:process.argv[i+1]}),null,2));}catch(e){console.error(e.message);process.exitCode=1;}
