@@ -40,7 +40,7 @@ jobs:
           archive=pathlib.Path("investition-paket.zip")
           if archive.stat().st_size>5000000: raise SystemExit("Installationspaket zu groß")
           raw=archive.read_bytes()
-          if hashlib.sha256(raw).hexdigest()!="ed3c2bac87aca9249a4a4d96149d1f51d1d14b6753877a6369282745d2d9cc69": raise SystemExit("Paket passt nicht zum Installationsworkflow. Beide erneut hochladen.")
+          if hashlib.sha256(raw).hexdigest()!="8cfe55b0103e2c135ec86b082de8d431edf1365fc8ac5a79b091252bfe77dca0": raise SystemExit("Paket passt nicht zum Installationsworkflow. Beide erneut hochladen.")
           target=pathlib.Path(os.environ["RUNNER_TEMP"])/"investition-neubau"
           if target.exists(): raise SystemExit("Installationsordner bereits vorhanden")
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -97,7 +97,7 @@ jobs:
           WEBSITE: ${{ steps.pages.outputs.page_url }}
           RETIRE_STATUS: ${{ steps.retire.outcome }}
         run: |
-          echo "## Investition Neubau 1.1.0" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Investition Neubau 1.2.0" >> "$GITHUB_STEP_SUMMARY"
           echo "Website: $WEBSITE" >> "$GITHUB_STEP_SUMMARY"
           echo "Bitte anmelden und Verwaltung → Bisherige Daten übernehmen ausführen. Danach Bestände prüfen." >> "$GITHUB_STEP_SUMMARY"
           echo "Sicherung: Artefakt dieses Laufs, 30 Tage verfügbar. Git-Historie bleibt erhalten. Keine Datenbanksicherung." >> "$GITHUB_STEP_SUMMARY"

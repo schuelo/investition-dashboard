@@ -1,4 +1,6 @@
-> Update 1.1.0: Automatische Kursabrufe ergänzt. Siehe docs/AUTOMATISCHE-KURSE.md im inneren Projektpaket. Keine garantierte kostenlose 15-Minuten-Versorgung; öffentliche Anbieter können sperren.
+> Aktueller Stand 1.2.0: Externe Aktiencharts unabhängig von der Depotbewertung; gettex-Bewertung automatisch, ohne Rohdatenarchiv. Siehe KURSE-UND-CHARTS.md im äußeren Downloadpaket. Ältere Hinweise zu Yahoo als alleiniger Automatikquelle sind überholt.
+
+> Update 1.2.0: Automatische Kursabrufe ergänzt. Siehe docs/AUTOMATISCHE-KURSE.md im inneren Projektpaket. Keine garantierte kostenlose 15-Minuten-Versorgung; öffentliche Anbieter können sperren.
 
 # Einfach installieren · ohne Terminal
 
@@ -31,7 +33,7 @@ Zum Wiederherstellen eines Workflows: Actions → betreffenden Workflow auswähl
 
 ## Ergebnis und Grenzen der Prüfung
 
-97 automatisierte Tests bestanden, darunter sichere Paketentpackung, Prüfsummenfehler, Pfadausbruch und selektives Deaktivieren alter Workflows. Die echten GitHub-/Supabase-Zugänge wurden hier nicht verwendet; der erste Run mit deinem Konto bleibt erforderlich. Das bestehende Dashboard ist weiterhin Version 1.1.0; erweitert wurde die Installation, nicht die Analysemethodik.
+97 automatisierte Tests bestanden, darunter sichere Paketentpackung, Prüfsummenfehler, Pfadausbruch und selektives Deaktivieren alter Workflows. Die echten GitHub-/Supabase-Zugänge wurden hier nicht verwendet; der erste Run mit deinem Konto bleibt erforderlich. Das bestehende Dashboard ist weiterhin Version 1.2.0; erweitert wurde die Installation, nicht die Analysemethodik.
 
 Falls „Run workflow“ fehlt: prüfen, ob `.github/workflows/investition-einfach-installieren.yml` auf dem Standardbranch liegt und Actions erlaubt sind. Falls der Paketvergleich fehlschlägt: Workflow und innere ZIP immer aus demselben Download gemeinsam ersetzen.
 
