@@ -40,7 +40,7 @@ jobs:
           archive=pathlib.Path("investition-paket.zip")
           if archive.stat().st_size>5000000: raise SystemExit("Installationspaket zu groß")
           raw=archive.read_bytes()
-          if hashlib.sha256(raw).hexdigest()!="8cfe55b0103e2c135ec86b082de8d431edf1365fc8ac5a79b091252bfe77dca0": raise SystemExit("Paket passt nicht zum Installationsworkflow. Beide erneut hochladen.")
+          if hashlib.sha256(raw).hexdigest()!="44aab7da75b437181f519458c8133090bb9a41511f7d16369ac2ca5e215d47b4": raise SystemExit("Paket passt nicht zum Installationsworkflow. Beide erneut hochladen.")
           target=pathlib.Path(os.environ["RUNNER_TEMP"])/"investition-neubau"
           if target.exists(): raise SystemExit("Installationsordner bereits vorhanden")
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -70,7 +70,7 @@ jobs:
           npm run check
           npm test
           npm run build
-      - name: Datenbankbasis und separaten Newszeitplan einrichten
+      - name: Datenbank, Radar und separaten Newszeitplan einrichten
         working-directory: ${{ env.APP_DIR }}
         run: node scripts/deploy.mjs
       - uses: supabase/setup-cli@v1
@@ -97,8 +97,8 @@ jobs:
           WEBSITE: ${{ steps.pages.outputs.page_url }}
           RETIRE_STATUS: ${{ steps.retire.outcome }}
         run: |
-          echo "## Investition Neubau 1.2.0" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Investition Neubau 1.3.0" >> "$GITHUB_STEP_SUMMARY"
           echo "Website: $WEBSITE" >> "$GITHUB_STEP_SUMMARY"
-          echo "Bitte anmelden und Verwaltung → Bisherige Daten übernehmen ausführen. Danach Bestände prüfen." >> "$GITHUB_STEP_SUMMARY"
+          echo "Update ab Neubau: keine erneute Übernahme. Radar → Quellen nach dem ersten Viertelstundentakt prüfen. Nur beim Erstumstieg: Verwaltung → Alte Daten übernehmen." >> "$GITHUB_STEP_SUMMARY"
           echo "Sicherung: Artefakt dieses Laufs, 30 Tage verfügbar. Git-Historie bleibt erhalten. Keine Datenbanksicherung." >> "$GITHUB_STEP_SUMMARY"
           if [ "$RETIRE_STATUS" != success ]; then echo "ACHTUNG: Alte Dashboard-Workflows konnten nicht vollständig deaktiviert werden. Unter Actions manuell prüfen und deaktivieren. Newsbot beibehalten." >> "$GITHUB_STEP_SUMMARY"; fi

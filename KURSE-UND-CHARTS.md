@@ -1,4 +1,6 @@
-# Kurse und Charts · 1.2.0
+# Kurse und Charts · 1.3.0
+
+Kursversorgung wie in 1.2.0. Hinweise zum neuen vierten Bereich stehen in RADAR.md.
 
 ## Umsetzung
 
